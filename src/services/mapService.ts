@@ -179,14 +179,47 @@ function waitForOsrmSlot(signal: AbortSignal): Promise<void> {
 }
 
 /**
+ * 移動手段に対応する Mapbox プロファイル名を返します。
+ * 公共交通（TRANSIT）は非対応のため `null` を返します。
+ */
+function getMapboxProfile(mode: TravelModeInfo): string | null {
+  if (mode.googleMode === 'WALKING') return 'mapbox/walking';
+  if (mode.googleMode === 'BICYCLING') return 'mapbox/cycling';
+  if (mode.googleMode === 'TRANSIT') return null;
+  return 'mapbox/driving-traffic';
+}
+
+/**
+ * 自動車モードの道路回避条件（高速道路・有料道路）から Mapbox の `exclude` パラメータ値を生成します。
+ */
+function getMapboxExcludeParam(mode: TravelModeInfo): string | null {
+  if (mode.googleMode !== 'DRIVING') return null;
+  const excludes: string[] = [];
+  if (mode.avoidHighways) excludes.push('motorway');
+  if (mode.avoidTolls) excludes.push('toll');
+  return excludes.length > 0 ? excludes.join(',') : null;
+}
+
+/**
+ * Mapbox Directions / Matrix API 用の `depart_at` タイムスタンプ（`YYYY-MM-DDThh:mm:ssZ`）を生成します。
+ * 現在時刻から60秒以内の場合は省略（`null`）し、Mapbox 最新のリアルタイム渋滞を利用します。
+ */
+function formatMapboxDepartAt(departure?: Date, nowMs = Date.now()): string | null {
+  if (!departure || !Number.isFinite(departure.getTime())) return null;
+  if (departure.getTime() - nowMs <= 60000) return null;
+  return departure.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/**
  * Mapbox Directions API（Traffic対応プロファイル）を呼び出して、
- * 渋滞を考慮した実道路ルート・所要時間・距離を取得します。
+ * 渋滞・一般道優先（高速/有料回避）・出発時刻を考慮した実道路ルート・所要時間・距離を取得します。
  *
  * @param origin - 出発地点
  * @param shopsList - 訪問順の店舗リスト
  * @param mode - 選択されている移動モード
  * @param token - Mapbox パブリックアクセストークン
  * @param signal - 中止シグナル
+ * @param departure - 出発予定日時（未来時刻指定時に `depart_at` として送信）
  * @returns 取得成功時は経路結果オブジェクト、非対応モードや失敗時は null
  */
 export async function fetchMapboxRouteData(
@@ -194,7 +227,8 @@ export async function fetchMapboxRouteData(
   shopsList: readonly Shop[],
   mode: TravelModeInfo,
   token: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  departure?: Date
 ): Promise<{
   minutes: number;
   distanceKm: number;
@@ -205,18 +239,26 @@ export async function fetchMapboxRouteData(
 } | null> {
   if (!token || !shopsList.length) return null;
 
-  // 移動手段に応じた Mapbox プロファイルを選択
-  let profile = 'mapbox/driving-traffic';
-  if (mode.googleMode === 'WALKING') profile = 'mapbox/walking';
-  else if (mode.googleMode === 'BICYCLING') profile = 'mapbox/cycling';
-  else if (mode.googleMode === 'TRANSIT') {
+  const profile = getMapboxProfile(mode);
+  if (!profile) {
     // Mapbox Directions は公共交通（TRANSIT）非対応のためフォールバックへ委譲
     return null;
   }
 
   // Mapbox API は [経度, 緯度] の順序
   const coords = [origin, ...shopsList].map(p => `${p.lng},${p.lat}`).join(';');
-  const url = `https://api.mapbox.com/directions/v5/${profile}/${coords}?access_token=${encodeURIComponent(token)}&geometries=geojson&overview=full`;
+  const params = new URLSearchParams({
+    access_token: token,
+    geometries: 'geojson',
+    overview: 'full',
+  });
+  const exclude = getMapboxExcludeParam(mode);
+  if (exclude) params.set('exclude', exclude);
+  const isTraffic = profile === 'mapbox/driving-traffic';
+  const departAt = isTraffic ? formatMapboxDepartAt(departure) : null;
+  if (departAt) params.set('depart_at', departAt);
+
+  const url = `https://api.mapbox.com/directions/v5/${profile}/${coords}?${params.toString()}`;
 
   try {
     const response = await fetch(url, { signal });
@@ -236,7 +278,11 @@ export async function fetchMapboxRouteData(
       const distanceKm = route.distance / 1000;
       // coordinates は [lng, lat] なので [lat, lng] に変換
       const latLngPath: Array<[number, number]> = route.geometry.coordinates.map(p => [p[1], p[0]]);
-      const isTraffic = profile === 'mapbox/driving-traffic';
+      const description = isTraffic
+        ? exclude
+          ? 'Mapbox交通予測・渋滞考慮（一般道優先）'
+          : 'Mapbox交通予測・渋滞考慮'
+        : 'Mapbox経路に基づく概算';
 
       return {
         minutes,
@@ -244,7 +290,7 @@ export async function fetchMapboxRouteData(
         latLngPath,
         isRoadRoute: true,
         trafficConsidered: isTraffic,
-        description: isTraffic ? 'Mapbox交通予測・渋滞考慮' : 'Mapbox経路に基づく概算',
+        description,
       };
     }
   } catch (error) {
@@ -253,6 +299,128 @@ export async function fetchMapboxRouteData(
   }
 
   return null;
+}
+
+/**
+ * 地図ピン・一覧表示の所要時間を実測値へ更新するため、複数店舗の移動時間・距離を Mapbox から一括取得します。
+ *
+ * - 高速優先・自転車・徒歩（`exclude` 不要）：Mapbox Matrix API（1リクエストで最大9〜24店舗を一括取得）を使用します。
+ * - 一般道優先（`exclude=motorway,toll` 必須）：Matrix API が `exclude` 非対応のため、
+ *   ポリライン省略の軽量 Mapbox Directions API（`overview=false&steps=false`）を並列数を抑えて取得します。
+ *
+ * @param origin - 出発地点
+ * @param shopsList - 未キャッシュの対象店舗配列
+ * @param mode - 選択されている移動モード
+ * @param token - Mapbox パブリックアクセストークン
+ * @param departure - 出発予定日時
+ * @param signal - 中止シグナル
+ * @returns 店舗IDをキーとした実測所要時間・距離の Map
+ */
+export async function fetchMapboxTravelTimesBatch(
+  origin: OriginLocation,
+  shopsList: readonly Shop[],
+  mode: TravelModeInfo,
+  token: string,
+  departure?: Date,
+  signal?: AbortSignal
+): Promise<Map<string, { minutes: number; distanceKm: number; trafficConsidered: boolean }>> {
+  const results = new Map<string, { minutes: number; distanceKm: number; trafficConsidered: boolean }>();
+  if (!token || !shopsList.length) return results;
+
+  const profile = getMapboxProfile(mode);
+  if (!profile) return results;
+
+  const isTraffic = profile === 'mapbox/driving-traffic';
+  const exclude = getMapboxExcludeParam(mode);
+  const departAt = isTraffic ? formatMapboxDepartAt(departure) : null;
+
+  // 1. 一般道優先など exclude が必要な場合は軽量 Directions API を使用（同時4並列）
+  if (exclude) {
+    const concurrency = 4;
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < shopsList.length) {
+        if (signal?.aborted) return;
+        const shop = shopsList[cursor++];
+        const coords = `${origin.lng},${origin.lat};${shop.lng},${shop.lat}`;
+        const params = new URLSearchParams({
+          access_token: token,
+          overview: 'false',
+          steps: 'false',
+          exclude,
+        });
+        if (departAt) params.set('depart_at', departAt);
+        const url = `https://api.mapbox.com/directions/v5/${profile}/${coords}?${params.toString()}`;
+        try {
+          const response = await fetch(url, { signal });
+          if (!response.ok) continue;
+          const data = await response.json() as {
+            code?: string;
+            routes?: Array<{ duration: number; distance: number }>;
+          };
+          const route = data.routes?.[0];
+          if (data.code === 'Ok' && route && Number.isFinite(route.duration) && Number.isFinite(route.distance)) {
+            results.set(shop.id, {
+              minutes: Math.max(1, Math.ceil(route.duration / 60)),
+              distanceKm: route.distance / 1000,
+              trafficConsidered: isTraffic,
+            });
+          }
+        } catch (error) {
+          if (signal?.aborted) return;
+          console.warn('Mapboxピン時間取得エラー:', error);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, shopsList.length) }, () => worker()));
+    return results;
+  }
+
+  // 2. exclude 不要モードは Matrix API で一括取得（driving-traffic は上限10座標=目的地9件、その他は24件）
+  const chunkSize = isTraffic ? 9 : 24;
+  for (let i = 0; i < shopsList.length; i += chunkSize) {
+    if (signal?.aborted) break;
+    const chunk = shopsList.slice(i, i + chunkSize);
+    const coords = [origin, ...chunk].map(p => `${p.lng},${p.lat}`).join(';');
+    const destinations = chunk.map((_, idx) => String(idx + 1)).join(';');
+    const params = new URLSearchParams({
+      access_token: token,
+      sources: '0',
+      destinations,
+      annotations: 'duration,distance',
+    });
+    if (departAt) params.set('depart_at', departAt);
+    const url = `https://api.mapbox.com/directions-matrix/v1/${profile}/${coords}?${params.toString()}`;
+    try {
+      const response = await fetch(url, { signal });
+      if (!response.ok) continue;
+      const data = await response.json() as {
+        code?: string;
+        durations?: Array<Array<number | null>>;
+        distances?: Array<Array<number | null>>;
+      };
+      const rowDurations = data.durations?.[0];
+      const rowDistances = data.distances?.[0];
+      if (data.code === 'Ok' && Array.isArray(rowDurations)) {
+        chunk.forEach((shop, idx) => {
+          const dur = rowDurations[idx];
+          const dist = rowDistances?.[idx];
+          if (typeof dur === 'number' && Number.isFinite(dur)) {
+            results.set(shop.id, {
+              minutes: Math.max(1, Math.ceil(dur / 60)),
+              distanceKm: typeof dist === 'number' && Number.isFinite(dist) ? dist / 1000 : 0,
+              trafficConsidered: isTraffic,
+            });
+          }
+        });
+      }
+    } catch (error) {
+      if (signal?.aborted) break;
+      console.warn('Mapbox Matrix取得エラー:', error);
+    }
+  }
+
+  return results;
 }
 
 export async function fetchOsrmOrFallbackRouteData(

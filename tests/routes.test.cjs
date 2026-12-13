@@ -151,3 +151,121 @@ test('StrictModeの同時SDKロードを共有し、認証失敗は最新の呼�
   script.onload(); await b; browser.gm_authFailure();
   assert.equal(notified, 'new');
 });
+
+test('Mapbox一般道優先でexclude=motorway,tollと未来の出発時刻depart_atを送信する', async () => {
+  const requestedUrls = [];
+  const load = createLoader({
+    localStorage: { getItem: key => (key === 'REUSE_MAP_MAPBOX_TOKEN' ? 'pk.test-token' : null) },
+    fetch: async url => {
+      requestedUrls.push(url);
+      return {
+        ok: true,
+        json: async () => ({
+          code: 'Ok',
+          routes: [{ duration: 2460, distance: 13500, geometry: { coordinates: [[139, 35], [139.1, 35.1]] } }],
+        }),
+      };
+    },
+  });
+  const future = new Date(Date.now() + 30 * 60 * 1000);
+  const output = await load('src/services/routeService.ts').calculateRoute(
+    origin,
+    [shops[0]],
+    'DRIVING_NO_TOLL',
+    future,
+    null,
+    new AbortController().signal
+  );
+  assert.equal(requestedUrls.length, 1);
+  const parsed = new URL(requestedUrls[0]);
+  assert.ok(parsed.pathname.includes('/directions/v5/mapbox/driving-traffic/'));
+  assert.equal(parsed.searchParams.get('exclude'), 'motorway,toll');
+  assert.equal(parsed.searchParams.get('depart_at'), future.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+  assert.equal(output.minutes, 41);
+  assert.equal(output.trafficConsidered, true);
+  assert.match(output.description, /一般道優先/);
+});
+
+test('Mapbox現在時刻出発・高速優先ではexcludeとdepart_atを省略する', async () => {
+  const requestedUrls = [];
+  const load = createLoader({
+    localStorage: { getItem: key => (key === 'REUSE_MAP_MAPBOX_TOKEN' ? 'pk.test-token' : null) },
+    fetch: async url => {
+      requestedUrls.push(url);
+      return {
+        ok: true,
+        json: async () => ({
+          code: 'Ok',
+          routes: [{ duration: 1500, distance: 18000, geometry: { coordinates: [[139, 35], [139.1, 35.1]] } }],
+        }),
+      };
+    },
+  });
+  const output = await load('src/services/routeService.ts').calculateRoute(
+    origin,
+    [shops[0]],
+    'DRIVING_TOLL',
+    new Date(),
+    null,
+    new AbortController().signal
+  );
+  assert.equal(requestedUrls.length, 1);
+  const parsed = new URL(requestedUrls[0]);
+  assert.equal(parsed.searchParams.get('exclude'), null);
+  assert.equal(parsed.searchParams.get('depart_at'), null);
+  assert.equal(output.minutes, 25);
+  assert.equal(output.trafficConsidered, true);
+});
+
+test('Mapboxピン一括取得は高速優先でMatrix API、一般道優先で軽量Directions APIを使う', async () => {
+  const requestedUrls = [];
+  const load = createLoader({
+    fetch: async url => {
+      requestedUrls.push(url);
+      if (url.includes('/directions-matrix/v1/')) {
+        return {
+          ok: true,
+          json: async () => ({ code: 'Ok', durations: [[900, 1800]], distances: [[10000, 22000]] }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ code: 'Ok', routes: [{ duration: 1500, distance: 12000 }] }),
+      };
+    },
+  });
+  const maps = load('src/services/mapService.ts');
+  const master = load('src/config/shopMaster.ts');
+
+  const tollBatch = await maps.fetchMapboxTravelTimesBatch(
+    origin,
+    shops,
+    master.TRAVEL_MODE_MAP.DRIVING_TOLL,
+    'pk.test-token',
+    new Date()
+  );
+  assert.equal(requestedUrls.length, 1);
+  const matrixUrl = new URL(requestedUrls[0]);
+  assert.ok(matrixUrl.pathname.includes('/directions-matrix/v1/mapbox/driving-traffic/'));
+  assert.equal(matrixUrl.searchParams.get('sources'), '0');
+  assert.equal(matrixUrl.searchParams.get('destinations'), '1;2');
+  assert.equal(tollBatch.get('a').minutes, 15);
+  assert.equal(tollBatch.get('b').minutes, 30);
+
+  requestedUrls.length = 0;
+  const noTollBatch = await maps.fetchMapboxTravelTimesBatch(
+    origin,
+    shops,
+    master.TRAVEL_MODE_MAP.DRIVING_NO_TOLL,
+    'pk.test-token',
+    new Date()
+  );
+  assert.equal(requestedUrls.length, 2);
+  const dirUrl = new URL(requestedUrls[0]);
+  assert.ok(dirUrl.pathname.includes('/directions/v5/mapbox/driving-traffic/'));
+  assert.equal(dirUrl.searchParams.get('exclude'), 'motorway,toll');
+  assert.equal(dirUrl.searchParams.get('overview'), 'false');
+  assert.equal(dirUrl.searchParams.get('steps'), 'false');
+  assert.equal(noTollBatch.get('a').minutes, 25);
+  assert.equal(noTollBatch.get('b').minutes, 25);
+});

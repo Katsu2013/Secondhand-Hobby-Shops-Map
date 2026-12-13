@@ -11,6 +11,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  calcStraightDistanceKm,
   CATEGORY_MAP,
   CHAIN_GROUPS,
   deriveParentCategoriesFromSubCategories,
@@ -25,6 +26,7 @@ import {
   TRAVEL_MODE_MAP,
 } from './config/shopMaster';
 import {
+  fetchMapboxTravelTimesBatch,
   geocodeLocationQuery,
   loadGoogleMapsSdk,
   optimizeTourOrder,
@@ -33,6 +35,7 @@ import {
 import {
   fetchShopsDatabase,
   loadGoogleApiKey,
+  loadMapboxToken,
   loadUserPreferencesFromStorage,
   saveGoogleApiKey,
   saveUserPreferencesToStorage,
@@ -174,6 +177,10 @@ export const App: React.FC = () => {
   const [routeCache, setRouteCache] = useState<
     Map<string, { minutes: number; distanceKm: number; trafficConsidered: boolean; calculatedAt: number }>
   >(() => new Map());
+  /** 画面内ピンの自動実測更新で既にリクエストを試行したキーと時刻（5分間の重複・失敗リトライ防止） */
+  const attemptedPinKeysRef = useRef<Map<string, number>>(new Map());
+  /** 画面内ピンの自動実測更新でセッション内に消費したMapboxリクエスト数（無料枠保護上限） */
+  const pinBatchRequestCountRef = useRef<number>(0);
 
   /** 現在選択中の店舗ID */
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
@@ -383,12 +390,12 @@ export const App: React.FC = () => {
       const baseTravel = exact
         ? {
             estMinutes: exact.minutes,
-            estRoadKm: exact.distanceKm,
+            estRoadKm: exact.distanceKm > 0 ? exact.distanceKm : est.estRoadKm,
             formattedTime: formatDurationMinutes(exact.minutes),
             formattedDist:
-              exact.distanceKm < 10
-                ? `${exact.distanceKm.toFixed(1)}km`
-                : `${Math.round(exact.distanceKm)}km`,
+              (exact.distanceKm > 0 ? exact.distanceKm : est.estRoadKm) < 10
+                ? `${(exact.distanceKm > 0 ? exact.distanceKm : est.estRoadKm).toFixed(1)}km`
+                : `${Math.round(exact.distanceKm > 0 ? exact.distanceKm : est.estRoadKm)}km`,
             trafficConsidered: exact.trafficConsidered,
           }
         : est;
@@ -479,6 +486,100 @@ export const App: React.FC = () => {
 
     return visible;
   }, [filteredShops, mapBounds, listSearchText, sortBy]);
+
+  // Mapbox トークン利用時（非Googleエンジン＆非公共交通）に、画面内の近い店舗ピンの所要時間を自動実測更新する
+  useEffect(() => {
+    if (mapEngine === 'google' || travelMode === 'TRANSIT' || viewportShops.length === 0) return;
+    const mapboxToken = loadMapboxToken();
+    if (!mapboxToken) return;
+
+    /** セッション内の自動ピン更新リクエスト上限（無料枠保護） */
+    const MAX_SESSION_PIN_REQUESTS = 200;
+    if (pinBatchRequestCountRef.current >= MAX_SESSION_PIN_REQUESTS) return;
+
+    const mode = TRAVEL_MODE_MAP[travelMode];
+    if (!mode) return;
+    /** 1画面あたりの優先実測件数（一般道はDirections軽量APIのため15件、高速はMatrix9件×2、徒歩/自転車はMatrix24件） */
+    const maxBatchSize = travelMode === 'DRIVING_NO_TOLL' ? 15 : travelMode === 'DRIVING_TOLL' ? 18 : 24;
+
+    // キャッシュ更新で順位が変動して連鎖発火しないよう、不変の直線距離が近い上位N店舗を優先対象とする
+    const nearestInView = [...viewportShops]
+      .sort(
+        (a, b) =>
+          calcStraightDistanceKm(origin.lat, origin.lng, a.lat, a.lng) -
+          calcStraightDistanceKm(origin.lat, origin.lng, b.lat, b.lng)
+      )
+      .slice(0, maxBatchSize);
+
+    const nowMs = Date.now();
+    const uncachedShops = nearestInView.filter((shop) => {
+      const key = `${origin.lat},${origin.lng}->${shop.id}:${shop.lat},${shop.lng}:${travelMode}:${mapEngine}:${departureTimeMode}:${customDepartureTime}`;
+      const cached = routeCache.get(key);
+      if (cached && nowMs - cached.calculatedAt < 300000) return false;
+      const attemptedAt = attemptedPinKeysRef.current.get(key);
+      if (attemptedAt !== undefined && nowMs - attemptedAt < 300000) return false;
+      return true;
+    });
+
+    if (uncachedShops.length === 0) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const requestCost =
+        travelMode === 'DRIVING_NO_TOLL'
+          ? uncachedShops.length
+          : Math.ceil(uncachedShops.length / (travelMode === 'DRIVING_TOLL' ? 9 : 24));
+      if (pinBatchRequestCountRef.current + requestCost > MAX_SESSION_PIN_REQUESTS) return;
+
+      const startedAt = Date.now();
+      const keysByShopId = new Map<string, string>();
+      uncachedShops.forEach((shop) => {
+        const key = `${origin.lat},${origin.lng}->${shop.id}:${shop.lat},${shop.lng}:${travelMode}:${mapEngine}:${departureTimeMode}:${customDepartureTime}`;
+        keysByShopId.set(shop.id, key);
+        attemptedPinKeysRef.current.set(key, startedAt);
+      });
+      pinBatchRequestCountRef.current += requestCost;
+
+      const departure = getDepartureDate(departureTimeMode, customDepartureTime);
+      fetchMapboxTravelTimesBatch(origin, uncachedShops, mode, mapboxToken, departure, controller.signal)
+        .then((batchResults) => {
+          if (controller.signal.aborted) {
+            // 途中キャンセル時は未取得キーを戻し、再表示時に取得できるようにする
+            keysByShopId.forEach((key) => attemptedPinKeysRef.current.delete(key));
+            return;
+          }
+          if (batchResults.size === 0) return;
+          const calculatedAt = Date.now();
+          setRouteCache((previous) => {
+            const next = new Map(previous);
+            batchResults.forEach((value, shopId) => {
+              const key = keysByShopId.get(shopId);
+              if (key) {
+                next.set(key, {
+                  minutes: value.minutes,
+                  distanceKm: value.distanceKm,
+                  trafficConsidered: value.trafficConsidered,
+                  calculatedAt,
+                });
+              }
+            });
+            return next;
+          });
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) {
+            keysByShopId.forEach((key) => attemptedPinKeysRef.current.delete(key));
+            return;
+          }
+          console.warn('ピン所要時間の自動実測更新をスキップしました:', error);
+        });
+    }, 650);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [viewportShops, origin, travelMode, mapEngine, departureTimeMode, customDepartureTime, routeCache]);
 
 
   /**

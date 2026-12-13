@@ -184,11 +184,11 @@ export async function calculateRoute(
       console.warn('Googleルートを取得できないため概算に切り替えます:', error);
     }
   }
-  // Mapbox アクセストークンが設定されている場合は、Mapbox Directions API（Traffic対応）を優先試行
+  // Mapbox アクセストークンが設定されている場合は、Mapbox Directions API（Traffic・一般道優先・出発時刻対応）を優先試行
   const mapboxToken = loadMapboxToken();
   if (mapboxToken && shops.length > 0) {
     try {
-      const mb = await fetchMapboxRouteData(origin, shops, mode, mapboxToken, signal);
+      const mb = await fetchMapboxRouteData(origin, shops, mode, mapboxToken, signal, departure);
       if (mb) {
         return {
           minutes: mb.minutes,
