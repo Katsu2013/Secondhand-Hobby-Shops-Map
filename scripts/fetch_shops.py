@@ -25,11 +25,10 @@ out center tags;"""
 
 ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
 ]
 
-ctx = ssl._create_unverified_context()
+ctx = ssl.create_default_context()
 
 for url in ENDPOINTS:
     try:
@@ -39,7 +38,7 @@ for url in ENDPOINTS:
             url,
             data=urllib.parse.urlencode({"data": query}).encode("utf-8"),
             headers={
-                "User-Agent": "ReuseShopMapApp/1.0 (https://example.com; contact@example.com)",
+                "User-Agent": "SecondhandHobbyShopsMap/1.0 (+https://github.com/Katsu2013/Secondhand-Hobby-Shops-Map)",
                 "Accept": "*/*"
             }
         )

@@ -3,8 +3,8 @@ import ssl
 import json
 import re
 
-ctx = ssl._create_unverified_context()
-HEADERS = {"User-Agent": "Mozilla/5.0"}
+ctx = ssl.create_default_context()
+HEADERS = {"User-Agent": "SecondhandHobbyShopsMap/1.0 (+https://github.com/Katsu2013/Secondhand-Hobby-Shops-Map)"}
 
 def fetch(url):
     req = urllib.request.Request(url, headers=HEADERS)

@@ -3,7 +3,7 @@ import re
 import json
 import html
 
-headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+headers = {'User-Agent': 'SecondhandHobbyShopsMap/1.0 (+https://github.com/Katsu2013/Secondhand-Hobby-Shops-Map)'}
 
 req = urllib.request.Request('https://yellowsubmarine.co.jp/', headers=headers)
 h = urllib.request.urlopen(req, timeout=10).read().decode('utf-8', errors='ignore')

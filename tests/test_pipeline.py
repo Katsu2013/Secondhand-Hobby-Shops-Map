@@ -120,6 +120,26 @@ class PipelineTests(unittest.TestCase):
         for shop in geo_shops:
             self.assertTrue(re.search(r"\d{1,2}:\d{2}|24時間", shop["hours"]), f"不正な営業時間表記: {shop['id']} {shop['name']} {shop['hours']}")
 
+    def test_scripts_use_identifiable_user_agent_and_verified_tls(self):
+        """全スクリプトでブラウザ偽装UAやTLS検証無効化を使用していないことを検証する。"""
+        scripts_dir = ROOT / "scripts"
+        for script_path in sorted(scripts_dir.glob("*.py")):
+            text = script_path.read_text(encoding="utf-8")
+            self.assertNotIn("Mozilla/5.0", text, f"ブラウザ偽装UAが残存しています: {script_path.name}")
+            self.assertNotIn("_create_unverified_context", text, f"TLS検証無効化が残存しています: {script_path.name}")
+        for batch_script in (
+            "update_all_official_data.py",
+            "fetch_official_all.py",
+            "geocode_and_build.py",
+            "update_assortments.py",
+            "update_osm_supplement.py",
+            "scrape_volks.py",
+            "scrape_cardlabo.py",
+            "scrape_jungle.py",
+        ):
+            text = (scripts_dir / batch_script).read_text(encoding="utf-8")
+            self.assertIn("SecondhandHobbyShopsMap/1.0", text, f"識別可能UAが未設定です: {batch_script}")
+
 
 if __name__ == "__main__":
     unittest.main()

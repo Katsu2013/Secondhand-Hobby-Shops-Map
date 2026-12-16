@@ -52,7 +52,7 @@ def main():
             previous=manifest.get(brand, {})
             if previous.get('pinned'): url=previous['url']
             if url not in downloaded:
-                with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'}),timeout=30) as response:
+                with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'SecondhandHobbyShopsMap/1.0 (+https://github.com/Katsu2013/Secondhand-Hobby-Shops-Map)'}),timeout=30) as response:
                     downloaded[url]=(response.read(), response.headers.get_content_type())
             data,content_type=downloaded[url]
             if not content_type.startswith('image/') or len(data)<40: raise ValueError(content_type)
