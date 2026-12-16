@@ -236,24 +236,28 @@ export function saveUserPreferencesToStorage(prefs: UserPreferences): void {
 }
 
 /**
- * URLクエリパラメータ（`?apiKey=...` または `?key=...`）、`localStorage`、
- * またはビルド時の環境変数（`VITE_GOOGLE_MAPS_API_KEY`）から Google Maps APIキーを取得します。
+ * `localStorage` またはビルド時の環境変数（`VITE_GOOGLE_MAPS_API_KEY`）から Google Maps APIキーを取得します。
  *
- * 【なぜこの優先順位にするか】
- * 1. URLパラメータ指定があれば最優先で `localStorage` に記憶させることで、初回1回リンクを開くだけでキー設定を完了できるため。
- * 2. ソースコード（GitHubリポジトリ）上に生のAPIキーをハードコードせず、ローカルの `.env.local`（Git管理外）や
- *    ブラウザの `localStorage` から安全に読み込めるようにするため。
+ * 【なぜURLクエリパラメータからの取り込みを禁止しているか】
+ * `?apiKey=...` 等のクエリ文字列にキーを含めると、ブラウザ履歴・リファラ・URL共有を通じてAPIキーが漏洩したり、
+ * 第三者のリンク経由で保存済みキーを意図せず上書きされたりするリスクがあるためです。
+ * 誤って `?apiKey=` / `?key=` 付きでアクセスされた場合はキーを取り込まず、URLから該当パラメータを除去します。
  *
  * @returns 取得されたAPIキー文字列（未設定時は空文字列 `""`）
  */
 export function loadGoogleApiKey(): string {
   try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const keyFromUrl = urlParams.get('apiKey') || urlParams.get('key');
-    if (keyFromUrl && keyFromUrl.trim()) {
-      const trimmed = keyFromUrl.trim();
-      localStorage.setItem(STORAGE_KEYS.API_KEY, trimmed);
-      return trimmed;
+    if (typeof window !== 'undefined' && window.location?.search) {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.has('apiKey') || urlParams.has('key')) {
+        urlParams.delete('apiKey');
+        urlParams.delete('key');
+        const query = urlParams.toString();
+        const cleanedUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash || ''}`;
+        if (typeof window.history?.replaceState === 'function') {
+          window.history.replaceState(null, '', cleanedUrl);
+        }
+      }
     }
     const storedKey = (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim();
     if (storedKey) {

@@ -45,3 +45,31 @@ test('配布DBの不正な店舗を除外し、有効な同一IDは先頭の1件
   assert.equal(shops.length, 1);
   assert.equal(shops[0].name, officialShop.name);
 });
+
+test('URLクエリのGoogle APIキーを取り込まず上書きも防ぎ、URLから機密パラメータを除去する', () => {
+  const saved = new Map([['REUSE_MAP_GOOGLE_API_KEY', 'my-existing-key']]);
+  const replacedUrls = [];
+  const load = createLoader({
+    localStorage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+      removeItem: (key) => saved.delete(key),
+    },
+    window: {
+      location: {
+        pathname: '/Secondhand-Hobby-Shops-Map/',
+        search: '?apiKey=attacker-key&key=another-key&keep=1',
+        hash: '#map',
+      },
+      history: {
+        replaceState: (_state, _title, url) => replacedUrls.push(url),
+      },
+    },
+  });
+
+  const storage = load('src/services/storageService.ts');
+  const loadedKey = storage.loadGoogleApiKey();
+  assert.equal(loadedKey, 'my-existing-key');
+  assert.equal(saved.get('REUSE_MAP_GOOGLE_API_KEY'), 'my-existing-key');
+  assert.deepEqual(replacedUrls, ['/Secondhand-Hobby-Shops-Map/?keep=1#map']);
+});

@@ -547,7 +547,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
             dashArray: '5, 5',
             interactive: false,
           })
-            .bindTooltip(`${mode.icon} 約${spec.mins}分圏`, { permanent: false })
+            .bindTooltip(escapeHtml(`${mode.icon} 約${spec.mins}分圏`), { permanent: false })
             .addTo(leafletCirclesLayerRef.current!);
         });
       }

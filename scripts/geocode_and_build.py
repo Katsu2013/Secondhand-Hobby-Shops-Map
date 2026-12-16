@@ -9,7 +9,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ctx = ssl.create_default_context()
-HEADERS = {"User-Agent": "Mozilla/5.0"}
+HEADERS = {"User-Agent": "SecondhandHobbyShopsMap/1.0 (+https://github.com/Katsu2013/Secondhand-Hobby-Shops-Map)"}
 
 import unicodedata
 

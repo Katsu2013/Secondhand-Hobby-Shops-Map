@@ -9,7 +9,7 @@
  */
 
 import { classifyShopByName, estimateTravelInfo, calcStraightDistanceKm } from '../config/shopMaster';
-import type { MapBounds, OriginLocation, Shop, TravelModeInfo } from '../types/shop';
+import type { ChainId, MapBounds, OriginLocation, Shop, TravelModeInfo } from '../types/shop';
 
 /** StrictMode等から同時に要求されてもSDKを二重ロードしないためのPromise。 */
 let googleSdkPromise: Promise<void> | null = null;
@@ -520,6 +520,57 @@ export function optimizeTourOrder(origin: OriginLocation, shops: readonly Shop[]
 }
 
 /**
+ * 重複判定用に店舗名を正規化します（NFKC正規化・小文字化・空白および記号の除去）。
+ */
+function normalizeShopNameForDedup(name: string): string {
+  return (name || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s・\-‐―ー_/()（）「」『』【】★☆!！?？.,，。]+/g, '');
+}
+
+/**
+ * 新規探索候補の店舗が既存店舗リストと重複しているか判定します。
+ * 120m以内の近接店であっても、別チェーンかつ別名称の店舗（都市部や駅ビル内の隣接店など）は
+ * 誤って重複扱いしないよう、距離に加えてチェーンの一致または店名の類似性を確認します。
+ *
+ * @param existingShops - 既存および発見済みの店舗リスト
+ * @param candidate - 判定対象の候補店舗情報
+ * @returns 重複とみなす場合は `true`
+ */
+export function isDuplicateShopCandidate(
+  existingShops: readonly Shop[],
+  candidate: { name: string; lat: number; lng: number; chains: readonly ChainId[] }
+): boolean {
+  const candidateChains = new Set(candidate.chains);
+  const normalizedCandidateName = normalizeShopNameForDedup(candidate.name);
+
+  return existingShops.some((s) => {
+    if (calcStraightDistanceKm(s.lat, s.lng, candidate.lat, candidate.lng) >= 0.12) {
+      return false;
+    }
+
+    const existingChains = s.chains && s.chains.length > 0 ? s.chains : [s.chain];
+    if (existingChains.some((cid) => candidateChains.has(cid))) {
+      return true;
+    }
+
+    const normalizedExistingName = normalizeShopNameForDedup(s.name);
+    if (
+      normalizedCandidateName.length >= 2 &&
+      normalizedExistingName.length >= 2 &&
+      (normalizedCandidateName === normalizedExistingName ||
+        normalizedCandidateName.includes(normalizedExistingName) ||
+        normalizedExistingName.includes(normalizedCandidateName))
+    ) {
+      return true;
+    }
+
+    return false;
+  });
+}
+
+/**
  * 現在表示中の地図矩形（バウンディングボックス）内にある中古ショップを
  * Google Places API および OpenStreetMap Overpass API でリアルタイムスキャンして新規店舗を抽出します。
  *
@@ -539,7 +590,7 @@ export async function scanAreaForNewShops(
   const allKnown: Shop[] = [...existingShops];
 
   /**
-   * 候補店舗が既存店舗と重複していないか（約80m以内に同名店がないか）判定し、新規なら追加する内部関数。
+   * 候補店舗が収録対象チェーンに該当し、かつ既存店舗と重複していないか判定して追加する内部関数。
    *
    * @param name - 発見された店舗名
    * @param lat - 緯度
@@ -554,14 +605,15 @@ export async function scanAreaForNewShops(
     address: string,
     idPrefix: string
   ): void => {
-    /** 既存店舗（または追加済み新規店舗）と120m以内で近接重複しているかどうかの判定フラグ */
-    const isDuplicate = allKnown.some(
-      (s) => calcStraightDistanceKm(s.lat, s.lng, lat, lng) < 0.12
-    );
-    if (isDuplicate) return;
-
-    /** 店名から自動推論したチェーン・看板・取扱カテゴリ分類結果 */
+    /** 店名から自動推論したチェーン・看板・取扱カテゴリ分類結果（対象外チェーンなら null） */
     const info = classifyShopByName(name);
+    if (!info) return;
+
+    /** 既存店舗（または追加済み新規店舗）と120m以内で同一チェーン・同名重複しているかどうかの判定フラグ */
+    if (isDuplicateShopCandidate(allKnown, { name, lat, lng, chains: info.chains })) {
+      return;
+    }
+
     /** 生成した新規店舗オブジェクト */
     const newShop: Shop = {
       id: idPrefix || `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -629,19 +681,29 @@ export async function scanAreaForNewShops(
     }
   }
 
-  // 2. OpenStreetMap Overpass API でも現在の表示矩形をスキャンして補完
-  try {
-    /** 検索矩形バウンディングボックス文字列（南,西,北,東） */
-    const bbox = `${bounds.south.toFixed(4)},${bounds.west.toFixed(4)},${bounds.north.toFixed(4)},${bounds.east.toFixed(4)}`;
-    /** Overpass QL クエリ構文文字列 */
-    const query = `[out:json][timeout:15];(nwr["name"~"ハードオフ|オフハウス|ホビーオフ|モードオフ|ガレージオフ|ブックオフ|BOOKOFF|駿河屋|らしんばん|まんだらけ|メロンブックス|アニメイト|ゲオ|GEO|古本市場|ふるいち|お宝創庫|万代|マンガ倉庫|鑑定団"](${bbox}););out center tags;`;
-    /** Overpass API レスポンス */
-    const response = await fetch('https://maps.mail.ru/osm/tools/overpass/api/interpreter', {
-      method: 'POST',
-      body: new URLSearchParams({ data: query }),
-    });
+  // 2. OpenStreetMap Overpass API でも現在の表示矩形をスキャンして補完（公式系エンドポイントを優先）
+  const overpassEndpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+  /** 検索矩形バウンディングボックス文字列（南,西,北,東） */
+  const bbox = `${bounds.south.toFixed(4)},${bounds.west.toFixed(4)},${bounds.north.toFixed(4)},${bounds.east.toFixed(4)}`;
+  /** Overpass QL クエリ構文文字列 */
+  const query = `[out:json][timeout:15];(nwr["name"~"ハードオフ|オフハウス|ホビーオフ|モードオフ|ガレージオフ|ブックオフ|BOOKOFF|駿河屋|らしんばん|まんだらけ|メロンブックス|アニメイト|ゲオ|GEO|古本市場|ふるいち|お宝創庫|万代|マンガ倉庫|鑑定団"](${bbox}););out center tags;`;
 
-    if (response.ok) {
+  for (const endpoint of overpassEndpoints) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      /** Overpass API レスポンス */
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ data: query }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) continue;
+
       /** Overpass API JSON解析オブジェクト */
       const data = (await response.json()) as {
         elements?: Array<{
@@ -659,9 +721,17 @@ export async function scanAreaForNewShops(
         /** 日本語名または標準名 */
         const name = tags['name:ja'] || tags.name || '';
         // 店名キーワードだけでバス停・橋・閉店施設を新規店舗にしない。
-        if (!tags.shop || ['no', 'vacant', 'supermarket', 'convenience'].includes(tags.shop) ||
-          tags['disused:shop'] || tags['abandoned:shop'] || tags.closed || tags.highway ||
-          /閉店|万代橋|万代シティ|万代島|万代町|アニメイトカフェ/.test(name)) continue;
+        if (
+          !tags.shop ||
+          ['no', 'vacant', 'supermarket', 'convenience'].includes(tags.shop) ||
+          tags['disused:shop'] ||
+          tags['abandoned:shop'] ||
+          tags.closed ||
+          tags.highway ||
+          /閉店|万代橋|万代シティ|万代島|万代町|アニメイトカフェ/.test(name)
+        ) {
+          continue;
+        }
         /** 緯度（ノード座標またはエリア中心） */
         const lat = el.lat ?? el.center?.lat;
         /** 経度（ノード座標またはエリア中心） */
@@ -673,9 +743,12 @@ export async function scanAreaForNewShops(
           tryAddCandidate(name, lat, lng, addr, `osm_scan_${el.id}`);
         }
       }
+      break;
+    } catch (err) {
+      console.warn(`Overpass エリアスキャン補完エラー (${endpoint}):`, err);
+    } finally {
+      clearTimeout(timer);
     }
-  } catch (err) {
-    console.warn('Overpass エリアスキャン補完エラー:', err);
   }
 
 

@@ -13,6 +13,7 @@ import {
   getEffectiveShopSubCategories,
   getShopActivePlates,
   getGeoAssortmentNotice,
+  SUB_CATEGORIES,
   SUB_CATEGORY_MAP,
   TRAVEL_MODE_MAP,
   TRAVEL_MODES,
@@ -204,8 +205,33 @@ export const ShopListPanel: React.FC<ShopListPanelProps> = ({
               >
                 <div className="shop-brand-plates" aria-label="店舗ブランド">
                   {getShopActivePlates(shop, enabledChains).map((plate, index) => (
-                    <div key={`${plate.chainId}-${index}`} className={`brand-plate ${plate.cls}`}
-                      dangerouslySetInnerHTML={{ __html: plate.html }} />
+                    <div key={`${plate.chainId}-${index}`} className={`brand-plate ${plate.cls}`}>
+                      {plate.render?.kind === 'img' ? (
+                        <img
+                          className="brand-official-logo"
+                          src={plate.render.src}
+                          alt={plate.render.alt}
+                          loading="eager"
+                          decoding="async"
+                        />
+                      ) : plate.render?.kind === 'geo' ? (
+                        <span className="plate-main geo-logo">
+                          <img
+                            className="geo-mark"
+                            src="brands/geo-display.svg"
+                            width={48}
+                            height={20}
+                            alt=""
+                            decoding="async"
+                          />
+                          <span>ゲオ</span>
+                        </span>
+                      ) : (
+                        <span className={plate.render?.spanClass || 'plate-main'}>
+                          {plate.render?.kind === 'text' ? plate.render.text : shop.name}
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
                 <div className="shop-card-top">
@@ -270,7 +296,7 @@ export const ShopListPanel: React.FC<ShopListPanelProps> = ({
                     const hiddenSubs = sortedSubs.slice(8);
                     /** ユーザーによって一部のジャンルに絞り込み中かどうかの真偽値 */
                     const isNarrowed =
-                      enabledSubCategories && enabledSubCategories.size < 27;
+                      enabledSubCategories && enabledSubCategories.size < SUB_CATEGORIES.length;
 
                     return (
                       <>

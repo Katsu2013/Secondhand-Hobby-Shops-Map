@@ -152,7 +152,7 @@ export const App: React.FC = () => {
   const [enabledChains, setEnabledChains] = useState<Set<ChainId>>(
     () => new Set(initialPrefs.enabledChains)
   );
-  /** ONになっている詳細サブジャンルIDのSet（27区分） */
+  /** ONになっている詳細サブジャンルIDのSet（30区分） */
   const [enabledSubCategories, setEnabledSubCategories] = useState<Set<SubCategoryId>>(
     () => new Set(initialPrefs.enabledSubCategories || SUB_CATEGORIES.map((s) => s.id))
   );
@@ -373,7 +373,7 @@ export const App: React.FC = () => {
 
       shop = scopeShopAssortment(shop, enabledChains);
 
-      // 2. 詳細サブジャンル（27区分）フィルタ
+      // 2. 詳細サブジャンル（30区分）フィルタ
       if (!matchesShopCategories(shop, enabledSubCategories, categoryMatchMode)) return acc;
 
       // 3. 所要時間と距離の算出（実ルートキャッシュがあれば優先利用、なければ速度モデル推計）

@@ -26,7 +26,7 @@ import type {
 } from '../types/shop';
 
 /**
- * 店舗チェーン大分類（12グループ）のマスター配列。
+ * 店舗チェーン大分類（26グループ）のマスター配列。
  * オプション画面の店舗ON/OFFリストの描画順序および初期設定として使用します。
  */
 export const CHAIN_GROUPS: readonly ChainGroup[] = [
@@ -403,59 +403,93 @@ export const CHAIN_MAP: Readonly<Record<ChainId, ChainGroup>> = Object.fromEntri
 ) as Record<ChainId, ChainGroup>;
 
 /**
+ * 公式ロゴ画像を使用する看板プレート仕様を生成します。
+ */
+function createImageBrandPlate(chainId: ChainId, cls: string, src: string, alt: string): BrandPlateSpec {
+  return {
+    chainId,
+    cls,
+    html: `<img class="brand-official-logo" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="eager" decoding="async" />`,
+    render: { kind: 'img', src, alt },
+  };
+}
+
+/**
+ * テキスト表示を使用する看板プレート仕様を生成します。
+ */
+function createTextBrandPlate(
+  chainId: ChainId,
+  cls: string,
+  text: string,
+  spanClass = 'plate-main'
+): BrandPlateSpec {
+  return {
+    chainId,
+    cls,
+    html: `<span class="${escapeHtml(spanClass)}">${escapeHtml(text)}</span>`,
+    render: { kind: 'text', text, spanClass },
+  };
+}
+
+/**
  * 参照画像と指定配色を使う看板定義。原本・表示用SVGの出典と変換内容はsources.jsonに記録します。
  * 地域や運営会社によって看板が異なり確証がないブランドは、名称を通常の文字で表示します。
  */
 export const BRAND_PLATES: Readonly<Record<BrandPlateId, BrandPlateSpec>> = {
-  iosys: { chainId: 'iosys', cls: 'plate-official plate-iosys', html: `<img class="brand-official-logo" src="brands/iosys-display.svg" alt="イオシス" loading="eager" decoding="async" />` },
-  janpara: { chainId: 'janpara', cls: 'plate-official plate-janpara', html: `<img class="brand-official-logo" src="brands/janpara-display.svg" alt="じゃんぱら" loading="eager" decoding="async" />` },
-  pc_koubou: { chainId: 'pc_koubou', cls: 'plate-official plate-pc-koubou', html: `<img class="brand-official-logo" src="brands/pc_koubou-display.svg" alt="パソコン工房" loading="eager" decoding="async" />` },
-  goodwill: { chainId: 'pc_koubou', cls: 'plate-official plate-goodwill', html: `<img class="brand-official-logo" src="brands/goodwill-display.svg" alt="グッドウィル" loading="eager" decoding="async" />` },
-  inverse: { chainId: 'inverse', cls: 'plate-official plate-inverse', html: `<img class="brand-official-logo" src="brands/inverse-display.svg" alt="ショップインバース" loading="eager" decoding="async" />` },
-  hardoff: { chainId: 'hardoff', cls: 'plate-official plate-hardoff', html: `<img class="brand-official-logo" src="brands/hardoff-display.svg" alt="ハードオフ" loading="eager" decoding="async" />` },
-  bookoff: { chainId: 'bookoff', cls: 'plate-official plate-bookoff', html: `<img class="brand-official-logo" src="brands/bookoff-display.svg" alt="BOOKOFF" loading="eager" decoding="async" />` },
-  bookoff_plus: { chainId: 'bookoff', cls: 'plate-official plate-bookoff-plus', html: `<img class="brand-official-logo" src="brands/bookoff_plus-display.svg" alt="BOOKOFF PLUS" loading="eager" decoding="async" />` },
-  bookoff_sb: { chainId: 'bookoff', cls: 'plate-official plate-bookoff-sb', html: `<img class="brand-official-logo" src="brands/bookoff_sb-display.svg" alt="BOOKOFF SUPER BAZAAR" loading="eager" decoding="async" />` },
-  offhouse: { chainId: 'offhouse', cls: 'plate-official plate-offhouse', html: `<img class="brand-official-logo" src="brands/offhouse-display.svg" alt="オフハウス" loading="eager" decoding="async" />` },
-  modeoff: { chainId: 'offhouse', cls: 'plate-official plate-modeoff', html: `<img class="brand-official-logo" src="brands/modeoff-display.svg" alt="モードオフ" loading="eager" decoding="async" />` },
-  garageoff: { chainId: 'offhouse', cls: 'plate-official plate-garageoff', html: `<img class="brand-official-logo" src="brands/garageoff-display.svg" alt="ガレージオフ" loading="eager" decoding="async" />` },
-  liquoroff: { chainId: 'offhouse', cls: 'plate-official plate-liquoroff', html: `<img class="brand-official-logo" src="brands/liquoroff-display.svg" alt="リカーオフ" loading="eager" decoding="async" />` },
-  hobbyoff: { chainId: 'hobbyoff', cls: 'plate-official plate-hobbyoff', html: `<img class="brand-official-logo" src="brands/hobbyoff-display.svg" alt="ホビーオフ" loading="eager" decoding="async" />` },
-  surugaya: { chainId: 'surugaya', cls: 'plate-official plate-surugaya', html: `<img class="brand-official-logo" src="brands/surugaya-display.svg" alt="駿河屋" loading="eager" decoding="async" />` },
-  lashinbang: { chainId: 'lashinbang', cls: 'plate-official plate-lashinbang', html: `<img class="brand-official-logo" src="brands/lashinbang-display.svg" alt="らしんばん" loading="eager" decoding="async" />` },
-  mandarake: { chainId: 'mandarake', cls: 'plate-official plate-mandarake', html: `<img class="brand-official-logo" src="brands/mandarake-display.svg" alt="まんだらけ" loading="eager" decoding="async" />` },
-  melonbooks: { chainId: 'melonbooks', cls: 'plate-official plate-melonbooks', html: `<img class="brand-official-logo" src="brands/melonbooks-display.svg" alt="メロンブックス" loading="eager" decoding="async" />` },
-  animate: { chainId: 'animate', cls: 'plate-official plate-animate', html: `<img class="brand-official-logo" src="brands/animate-display.svg" alt="アニメイト" loading="eager" decoding="async" />` },
-  geo: { chainId: 'geo', cls: 'plate-official plate-geo', html: `<span class="plate-main geo-logo"><img class="geo-mark" src="brands/geo-display.svg" width="48" height="20" alt="" decoding="async" /><span>ゲオ</span></span>` },
-  furuichi: { chainId: 'furuichi', cls: 'plate-official plate-furuichi', html: `<img class="brand-official-logo" src="brands/furuichi-display.svg" alt="古本市場" loading="eager" decoding="async" />` },
-  otakarasouko: { chainId: 'otakarasouko', cls: 'plate-official plate-otakarasouko', html: `<img class="brand-official-logo" src="brands/otakarasouko.svg" alt="お宝創庫" loading="eager" decoding="async" />` },
-  mandaishoten: { chainId: 'mandai', cls: 'plate-official plate-name plate-mandaishoten', html: `<span class="plate-main">万代書店</span>` },
-  mandai: { chainId: 'mandai', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/mandai.svg" alt="万代" loading="eager" decoding="async" />` },
-  mangasouko: { chainId: 'mangasouko', cls: 'plate-official plate-name plate-mangasouko', html: `<span class="plate-main">マンガ倉庫</span>` },
-  kanteidan: { chainId: 'kanteidan', cls: 'plate-official plate-kanteidan', html: `<span class="plate-main">鑑定団</span>` },
-  geo_mobile: { chainId: 'geo', cls: 'plate-official plate-geo_mobile', html: `<img class="brand-official-logo" src="brands/geo_mobile-display.svg" alt="ゲオモバイル" loading="eager" decoding="async" />` },
-  furuiti: { chainId: 'furuichi', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/furuiti-display.svg" alt="ふるいち" loading="eager" decoding="async" />` },
-  torekapark: { chainId: 'furuichi', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/torekapark-display.svg" alt="トレカパーク" loading="eager" decoding="async" />` },
-  preyz: { chainId: 'otakarasouko', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/preyz.svg" alt="プレイズ" loading="eager" decoding="async" />` },
-  ecotool: { chainId: 'otakarasouko', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/ecotool.svg" alt="エコツール" loading="eager" decoding="async" />` },
-  ojamakan: { chainId: 'otakarasouko', cls: 'plate-official plate-monochrome', html: `<img class="brand-official-logo" src="brands/ojamakan.svg" alt="おじゃま館" loading="eager" decoding="async" />` },
-  medio: { chainId: 'otakarasouko', cls: 'plate-official', html: `<img class="brand-official-logo" src="brands/medio.svg" alt="メディオ！" loading="eager" decoding="async" />` },
-  yuzawaya: { chainId: 'craft_chain', cls: 'plate-official plate-yuzawaya', html: `<span class="plate-main yuzawaya-plate">ユザワヤ</span>` },
-  tokai: { chainId: 'craft_chain', cls: 'plate-official plate-tokai', html: `<img class="brand-official-logo" src="brands/tokai-display.svg" alt="クラフトハートトーカイ" loading="eager" decoding="async" />` },
-  okadaya: { chainId: 'craft_chain', cls: 'plate-official plate-okadaya', html: `<span class="plate-main okadaya-plate">okadaya</span>` },
-  pandorahouse: { chainId: 'craft_chain', cls: 'plate-official plate-pandorahouse', html: `<span class="plate-main pandora-plate">Pandora House</span>` },
-  yellowsubmarine: { chainId: 'yellowsubmarine', cls: 'plate-official plate-yellowsubmarine', html: `<span class="plate-main yellowsub-plate">Yellow Submarine</span>` },
-  popondetta: { chainId: 'popondetta', cls: 'plate-official plate-popondetta', html: `<img class="brand-official-logo" src="brands/popondetta-display.svg" alt="ポポンデッタ" loading="eager" decoding="async" />` },
-  otakara_market: { chainId: 'otakara_market', cls: 'plate-official plate-otakara_market', html: `<span class="plate-main otakara-plate">お宝あっとマーケット</span>` },
-  volks: { chainId: 'volks', cls: 'plate-official plate-volks', html: `<span class="plate-main volks-plate">VOLKS</span>` },
-  cardlabo: { chainId: 'cardlabo', cls: 'plate-official plate-cardlabo', html: `<span class="plate-main cardlabo-plate">カードラボ</span>` },
-  jungle: { chainId: 'jungle', cls: 'plate-official plate-jungle', html: `<span class="plate-main jungle-plate">ジャングル</span>` },
+  iosys: createImageBrandPlate('iosys', 'plate-official plate-iosys', 'brands/iosys-display.svg', 'イオシス'),
+  janpara: createImageBrandPlate('janpara', 'plate-official plate-janpara', 'brands/janpara-display.svg', 'じゃんぱら'),
+  pc_koubou: createImageBrandPlate('pc_koubou', 'plate-official plate-pc-koubou', 'brands/pc_koubou-display.svg', 'パソコン工房'),
+  goodwill: createImageBrandPlate('pc_koubou', 'plate-official plate-goodwill', 'brands/goodwill-display.svg', 'グッドウィル'),
+  inverse: createImageBrandPlate('inverse', 'plate-official plate-inverse', 'brands/inverse-display.svg', 'ショップインバース'),
+  hardoff: createImageBrandPlate('hardoff', 'plate-official plate-hardoff', 'brands/hardoff-display.svg', 'ハードオフ'),
+  bookoff: createImageBrandPlate('bookoff', 'plate-official plate-bookoff', 'brands/bookoff-display.svg', 'BOOKOFF'),
+  bookoff_plus: createImageBrandPlate('bookoff', 'plate-official plate-bookoff-plus', 'brands/bookoff_plus-display.svg', 'BOOKOFF PLUS'),
+  bookoff_sb: createImageBrandPlate('bookoff', 'plate-official plate-bookoff-sb', 'brands/bookoff_sb-display.svg', 'BOOKOFF SUPER BAZAAR'),
+  offhouse: createImageBrandPlate('offhouse', 'plate-official plate-offhouse', 'brands/offhouse-display.svg', 'オフハウス'),
+  modeoff: createImageBrandPlate('offhouse', 'plate-official plate-modeoff', 'brands/modeoff-display.svg', 'モードオフ'),
+  garageoff: createImageBrandPlate('offhouse', 'plate-official plate-garageoff', 'brands/garageoff-display.svg', 'ガレージオフ'),
+  liquoroff: createImageBrandPlate('offhouse', 'plate-official plate-liquoroff', 'brands/liquoroff-display.svg', 'リカーオフ'),
+  hobbyoff: createImageBrandPlate('hobbyoff', 'plate-official plate-hobbyoff', 'brands/hobbyoff-display.svg', 'ホビーオフ'),
+  surugaya: createImageBrandPlate('surugaya', 'plate-official plate-surugaya', 'brands/surugaya-display.svg', '駿河屋'),
+  lashinbang: createImageBrandPlate('lashinbang', 'plate-official plate-lashinbang', 'brands/lashinbang-display.svg', 'らしんばん'),
+  mandarake: createImageBrandPlate('mandarake', 'plate-official plate-mandarake', 'brands/mandarake-display.svg', 'まんだらけ'),
+  melonbooks: createImageBrandPlate('melonbooks', 'plate-official plate-melonbooks', 'brands/melonbooks-display.svg', 'メロンブックス'),
+  animate: createImageBrandPlate('animate', 'plate-official plate-animate', 'brands/animate-display.svg', 'アニメイト'),
+  geo: {
+    chainId: 'geo',
+    cls: 'plate-official plate-geo',
+    html: `<span class="plate-main geo-logo"><img class="geo-mark" src="brands/geo-display.svg" width="48" height="20" alt="" decoding="async" /><span>ゲオ</span></span>`,
+    render: { kind: 'geo' },
+  },
+  furuichi: createImageBrandPlate('furuichi', 'plate-official plate-furuichi', 'brands/furuichi-display.svg', '古本市場'),
+  otakarasouko: createImageBrandPlate('otakarasouko', 'plate-official plate-otakarasouko', 'brands/otakarasouko.svg', 'お宝創庫'),
+  mandaishoten: createTextBrandPlate('mandai', 'plate-official plate-name plate-mandaishoten', '万代書店'),
+  mandai: createImageBrandPlate('mandai', 'plate-official', 'brands/mandai.svg', '万代'),
+  mangasouko: createTextBrandPlate('mangasouko', 'plate-official plate-name plate-mangasouko', 'マンガ倉庫'),
+  kanteidan: createTextBrandPlate('kanteidan', 'plate-official plate-kanteidan', '鑑定団'),
+  geo_mobile: createImageBrandPlate('geo', 'plate-official plate-geo_mobile', 'brands/geo_mobile-display.svg', 'ゲオモバイル'),
+  furuiti: createImageBrandPlate('furuichi', 'plate-official', 'brands/furuiti-display.svg', 'ふるいち'),
+  torekapark: createImageBrandPlate('furuichi', 'plate-official', 'brands/torekapark-display.svg', 'トレカパーク'),
+  preyz: createImageBrandPlate('otakarasouko', 'plate-official', 'brands/preyz.svg', 'プレイズ'),
+  ecotool: createImageBrandPlate('otakarasouko', 'plate-official', 'brands/ecotool.svg', 'エコツール'),
+  ojamakan: createImageBrandPlate('otakarasouko', 'plate-official plate-monochrome', 'brands/ojamakan.svg', 'おじゃま館'),
+  medio: createImageBrandPlate('otakarasouko', 'plate-official', 'brands/medio.svg', 'メディオ！'),
+  yuzawaya: createTextBrandPlate('craft_chain', 'plate-official plate-yuzawaya', 'ユザワヤ', 'plate-main yuzawaya-plate'),
+  tokai: createImageBrandPlate('craft_chain', 'plate-official plate-tokai', 'brands/tokai-display.svg', 'クラフトハートトーカイ'),
+  okadaya: createTextBrandPlate('craft_chain', 'plate-official plate-okadaya', 'okadaya', 'plate-main okadaya-plate'),
+  pandorahouse: createTextBrandPlate('craft_chain', 'plate-official plate-pandorahouse', 'Pandora House', 'plate-main pandora-plate'),
+  yellowsubmarine: createTextBrandPlate('yellowsubmarine', 'plate-official plate-yellowsubmarine', 'Yellow Submarine', 'plate-main yellowsub-plate'),
+  popondetta: createImageBrandPlate('popondetta', 'plate-official plate-popondetta', 'brands/popondetta-display.svg', 'ポポンデッタ'),
+  otakara_market: createTextBrandPlate('otakara_market', 'plate-official plate-otakara_market', 'お宝あっとマーケット', 'plate-main otakara-plate'),
+  volks: createTextBrandPlate('volks', 'plate-official plate-volks', 'VOLKS', 'plate-main volks-plate'),
+  cardlabo: createTextBrandPlate('cardlabo', 'plate-official plate-cardlabo', 'カードラボ', 'plate-main cardlabo-plate'),
+  jungle: createTextBrandPlate('jungle', 'plate-official plate-jungle', 'ジャングル', 'plate-main jungle-plate'),
 };
 
 /**
- * 詳細サブジャンル（小分類・全27区分）のマスター定義配列。
+ * 詳細サブジャンル（小分類・全30区分）のマスター定義配列。
  *
- * 【なぜ27区分に細分化するのか】
+ * 【なぜ30区分に細分化するのか】
  * 公式データ（ブックオフの取扱品目コード17種、ハードオフの専門館区分、お宝創庫・古本市場・駿河屋の専門館等）を活用し、
  * 「ガンプラ・プラモデル」「レトロゲーム」「工具・DIY」「同人誌」「女性向け・乙女系」「カー用品」など
  * ユーザーの具体的な目的に合致する店舗だけをピンポイントで絞り込めるようにするためです。
@@ -1151,11 +1185,12 @@ export function estimateTravelInfo(
  * 「ハードオフ・オフハウス・ホビーオフ・ブックオフ ◯◯店」のような複合店舗や、
  * 外部スキャン（Places API / Overpass API）で一時表示された店舗でも、
  * 適切なブランド看板の縦積みバルーンと取扱カテゴリを自動設定できるようにするためです。
+ * 既知の収録チェーンキーワードに一致しない店舗は誤分類を防ぐため `null` を返します。
  *
  * @param name - 判定対象の店舗名称文字列
- * @returns 推論されたチェーン・ブランドプレート・取扱カテゴリ情報
+ * @returns 推論されたチェーン・ブランドプレート情報（既知チェーンに一致しない場合は `null`）
  */
-export function classifyShopByName(name: string): ShopClassification {
+export function classifyShopByName(name: string): ShopClassification | null {
   /** 全角英数字や半角カナの表記揺れを吸収するためNFKC正規化した店名 */
   const normalizedName = (name || '').normalize('NFKC');
   /** 検出されたチェーン大分類IDのリスト */
@@ -1668,14 +1703,9 @@ export function classifyShopByName(name: string): ShopClassification {
     );
   }
 
-  // どのキーワードにも一致しなかった場合のフォールバック（デフォルトでハードオフ扱い）
+  // どのキーワードにも一致しなかった場合は誤分類（既定でハードオフ扱い等）を避けるため null を返す
   if (matchedChains.length === 0) {
-    matchedChains.push('hardoff');
-    brands.push('hardoff');
-    subBrand = 'ハードオフ';
-    (['sub_pc_junk', 'sub_retro_game', 'sub_modern_game'] as const).forEach((s) =>
-      subCategories.add(s)
-    );
+    return null;
   }
 
   /** 複合店において代表チェーンを決定するための優先順位配列 */
@@ -1685,6 +1715,10 @@ export function classifyShopByName(name: string): ShopClassification {
     'offhouse',
     'bookoff',
     'surugaya',
+    'iosys',
+    'janpara',
+    'pc_koubou',
+    'inverse',
     'craft_chain',
     'yellowsubmarine',
     'popondetta',
@@ -1765,7 +1799,7 @@ export function getShopActivePlates(
   let brands = shop.brands;
   if (!Array.isArray(brands) || brands.length === 0) {
     const info = classifyShopByName(shop.name);
-    brands = info.brands;
+    brands = info?.brands ?? [];
   }
 
   /** 有効なチェーンに該当する看板プレート定義の格納配列 */
@@ -1779,6 +1813,7 @@ export function getShopActivePlates(
         activePlates.push({
           ...spec,
           html: `<span class="plate-main">${escapeHtml(kanteiTitle)}</span>`,
+          render: { kind: 'text', text: kanteiTitle, spanClass: 'plate-main' },
         });
       } else {
         activePlates.push(spec);
@@ -1789,7 +1824,8 @@ export function getShopActivePlates(
   // 万一すべてフィルタで除外された場合でも空バルーンにならないよう代表チェーンの看板を1枚入れる
   if (activePlates.length === 0) {
     const fallbackSpec =
-      BRAND_PLATES[shop.chain as unknown as BrandPlateId] || { chainId: shop.chain, cls: 'plate-official', html: `<span class="plate-main">${escapeHtml(shop.name)}</span>` };
+      BRAND_PLATES[shop.chain as unknown as BrandPlateId] ||
+      createTextBrandPlate(shop.chain, 'plate-official', shop.name);
     activePlates.push(fallbackSpec);
   }
 
@@ -1829,7 +1865,8 @@ export function escapeHtml(str: string | undefined | null): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -2046,16 +2083,16 @@ export function buildShopBalloonHtml(
 
   /** バルーン上部に表示する所要時間＋閉店判定ピルバッジのHTML（非表示設定時は空文字） */
   const timePillHtml = showPinTime
-    ? `<div class="balloon-time-pill ${shop._travel?.trafficConsidered ? 'exact' : ''} ${closingStatusCls}">
-        <span>${modeIcon}</span>
-        <span>${shop._travel?.trafficConsidered ? '約(渋滞考慮)' : '約'}${shop._travel?.formattedTime || '--分'}</span>
+    ? `<div class="balloon-time-pill ${shop._travel?.trafficConsidered ? 'exact' : ''} ${escapeHtml(closingStatusCls)}">
+        <span>${escapeHtml(modeIcon)}</span>
+        <span>${shop._travel?.trafficConsidered ? '約(渋滞考慮)' : '約'}${escapeHtml(shop._travel?.formattedTime || '--分')}</span>
         ${closingPinBadgeHtml}
        </div>`
     : '';
 
   /** バルーン内部に縦積みする各ブランド看板プレートのHTML */
   const platesHtml = plates
-    .map((p) => `<div class="brand-plate ${p.cls}">${p.html}</div>`)
+    .map((p) => `<div class="brand-plate ${escapeHtml(p.cls)}">${p.html}</div>`)
     .join('');
 
   /** ツールチップ用タイトル（店名＋到着・閉店判定） */
@@ -2064,7 +2101,7 @@ export function buildShopBalloonHtml(
     : shop.name;
 
   return `
-    <div class="shop-balloon-wrapper ${isSelected ? 'selected' : ''} ${closingStatusCls}" title="${escapeHtml(tooltipText)}">
+    <div class="shop-balloon-wrapper ${isSelected ? 'selected' : ''} ${escapeHtml(closingStatusCls)}" title="${escapeHtml(tooltipText)}">
       ${timePillHtml}
       <div class="shop-balloon-box">
         ${platesHtml}

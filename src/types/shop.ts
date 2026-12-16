@@ -10,7 +10,7 @@
 
 /**
  * 店舗チェーン大分類の識別子型。
- * オプション画面の店舗ON/OFFフィルタで使用される12グループを表します。
+ * オプション画面の店舗ON/OFFフィルタで使用される26グループを表します。
  */
 export type ChainId =
   | 'hardoff'
@@ -203,6 +203,14 @@ export interface ChainGroup {
 }
 
 /**
+ * React UI上で `dangerouslySetInnerHTML` を使わずに看板プレートを描画するための構造化仕様。
+ */
+export type BrandPlateRender =
+  | { kind: 'img'; src: string; alt: string }
+  | { kind: 'geo' }
+  | { kind: 'text'; text: string; spanClass?: string };
+
+/**
  * 地図上の吹き出しバルーン内に描画するブランド看板プレートの仕様インターフェース。
  * 公式画像の縦横比と可読性を保持し、看板を特定できないブランドは名称で表示します。
  */
@@ -211,8 +219,10 @@ export interface BrandPlateSpec {
   chainId: ChainId;
   /** CSSファイル（`style.css`）で定義されたプレート専用クラス名 */
   cls: string;
-  /** 看板内部に描画するHTML文字列（アーチ文字や中点、SVGロゴ等を含む） */
+  /** 看板内部に描画するHTML文字列（地図のHTMLバルーン描画用） */
   html: string;
+  /** Reactコンポーネント上で安全にJSX描画するための構造化データ */
+  render?: BrandPlateRender;
 }
 
 /**
@@ -385,7 +395,7 @@ export interface Shop {
   subBrand?: string;
   /** 取り扱っている親カテゴリ（大分類）IDの配列 */
   categories: CategoryId[];
-  /** 取り扱っている詳細サブジャンル（小分類・27区分）IDの配列 */
+  /** 取り扱っている詳細サブジャンル（小分類・30区分）IDの配列 */
   subCategories?: SubCategoryId[];
   /** 店舗の緯度（国土地理院API等でジオコーディング済みの正確な北緯） */
   lat: number;
