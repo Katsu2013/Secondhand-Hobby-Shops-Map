@@ -19,7 +19,9 @@ import {
   evaluateClosingFeasibility,
   formatClockTimeFromMinutes,
   formatDurationMinutes,
+  isNewYearHoursNoticeVisible,
   matchesShopCategories,
+  NEW_YEAR_HOURS_NOTICE_TEXT,
   scopeShopAssortment,
   SUB_CATEGORIES,
   SUB_CATEGORY_MAP,
@@ -147,6 +149,10 @@ export const App: React.FC = () => {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
   });
+  /** 年末年始の暫定注意バナーを表示するかどうか（日本時間2027年1月4日0:00以降は自動非表示） */
+  const [showNewYearNotice, setShowNewYearNotice] = useState<boolean>(() =>
+    isNewYearHoursNoticeVisible()
+  );
 
   /** ONになっているチェーンIDのSet */
   const [enabledChains, setEnabledChains] = useState<Set<ChainId>>(
@@ -218,6 +224,7 @@ export const App: React.FC = () => {
       /** 現在の日時オブジェクト */
       const d = new Date();
       setNowMinutesOfDay(d.getHours() * 60 + d.getMinutes());
+      setShowNewYearNotice(isNewYearHoursNoticeVisible(d));
     }, 30000);
     return () => clearInterval(timer);
   }, []);
@@ -859,6 +866,19 @@ export const App: React.FC = () => {
         }}
         onOpenApiModal={() => setIsApiModalOpen(true)}
       />
+
+      {/* 1.5. 年末年始の特別営業時間・休業日に関する暫定注意バナー（日本時間2027/01/04 0:00以降は自動非表示） */}
+      {showNewYearNotice && (
+        <div
+          id="new-year-hours-notice"
+          className="new-year-notice-banner"
+          role="note"
+          aria-label="年末年始の営業時間に関する注意"
+        >
+          <span className="new-year-notice-icon" aria-hidden="true">⚠️</span>
+          <span className="new-year-notice-text">{NEW_YEAR_HOURS_NOTICE_TEXT}</span>
+        </div>
+      )}
 
       {/* 2. メインワークスペース（3カラム：左オプション / 中央マップ / 右リスト） */}
       <main className={`app-workspace mobile-view-${mobileTab}`}>
