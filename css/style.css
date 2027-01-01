@@ -283,7 +283,7 @@ html, body {
   overflow: hidden;
 }
 
-/* 年末年始の特別営業時間・休業日に関する暫定注意バナー */
+/* 年末年始の特別営業時間・休業日に関する注意バナー（毎年12月28日〜1月3日 JST に自動表示） */
 .new-year-notice-banner {
   flex-shrink: 0;
   width: 100%;

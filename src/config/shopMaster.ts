@@ -1893,7 +1893,7 @@ export function formatClockTimeFromMinutes(totalMinutes: number, keepOver24 = fa
 }
 
 /**
- * 年末年始の特別営業時間・休業日に関する暫定注意文言。
+ * 年末年始の特別営業時間・休業日に関する注意文言。
  *
  * 【なぜこの定数が必要か】
  * 年末年始期間中は通常営業時間と異なる短縮営業・休業が多く、公式個別確認なしで
@@ -1903,28 +1903,25 @@ export const NEW_YEAR_HOURS_NOTICE_TEXT =
   '年末年始は店舗ごとに営業時間・休業日が異なる場合があります。到着判定は通常営業時間を基にしている場合があるため、訪問前に店舗公式情報をご確認ください。';
 
 /**
- * 年末年始の暫定注意表示を終了する日本時間（2027年1月4日 0:00:00 JST）のエポックミリ秒。
+ * 指定日時（既定は現在日時）において年末年始の注意バナーを表示すべきかを判定します。
+ * 毎年12月28日 00:00:00.000 JST〜翌年1月3日 23:59:59.999 JST の間のみ表示します。
  *
- * 【なぜ固定オフセット（+09:00）で定義するか】
- * 閲覧端末のローカルタイムゾーン設定に依存せず、日本時間 2027/01/04 0:00 以降に
- * 確実に自動非表示とするためです。
- */
-export const NEW_YEAR_HOURS_NOTICE_END_JST_MS = Date.parse('2027-01-04T00:00:00+09:00');
-
-/**
- * 指定日時（既定は現在日時）において年末年始の暫定注意バナーを表示すべきかを判定します。
- *
- * 【なぜ独立した純粋関数にするか】
- * 日本時間 2027/01/03 23:59:59 と 2027/01/04 0:00:00 の境界動作を、
- * 単体テストから決定的に検証できるようにするためです。
+ * 【なぜ固定オフセット加算＋UTC月日で判定するか】
+ * 端末のローカルタイムゾーン設定に依存せず、年またぎやうるう年でも毎年正確に
+ * 日本時間（JST, UTC+9・夏時間なし）の12月28日〜1月3日を判定できるようにするためです。
  *
  * @param now - 判定基準の日時オブジェクト（既定値: 現在日時）
- * @returns 日本時間 2027年1月4日 0:00 未満なら `true`、それ以降は `false`
+ * @returns JST で 12月28日〜1月3日なら `true`、それ以外および不正な Date は `false`
  */
 export function isNewYearHoursNoticeVisible(now: Date = new Date()): boolean {
   /** 判定対象日時のエポックミリ秒 */
   const timeMs = now.getTime();
-  return Number.isFinite(timeMs) && timeMs < NEW_YEAR_HOURS_NOTICE_END_JST_MS;
+  if (!Number.isFinite(timeMs)) return false;
+  /** JST（UTC+9時間）へシフトした日時からUTCとして月・日を読み取る */
+  const jstDate = new Date(timeMs + 9 * 60 * 60 * 1000);
+  const month = jstDate.getUTCMonth() + 1;
+  const day = jstDate.getUTCDate();
+  return (month === 12 && day >= 28) || (month === 1 && day <= 3);
 }
 
 /**

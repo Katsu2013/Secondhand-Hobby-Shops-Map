@@ -149,7 +149,7 @@ export const App: React.FC = () => {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
   });
-  /** 年末年始の暫定注意バナーを表示するかどうか（日本時間2027年1月4日0:00以降は自動非表示） */
+  /** 年末年始の注意バナーを表示するかどうか（毎年12月28日〜1月3日 JST に自動表示） */
   const [showNewYearNotice, setShowNewYearNotice] = useState<boolean>(() =>
     isNewYearHoursNoticeVisible()
   );
@@ -867,7 +867,7 @@ export const App: React.FC = () => {
         onOpenApiModal={() => setIsApiModalOpen(true)}
       />
 
-      {/* 1.5. 年末年始の特別営業時間・休業日に関する暫定注意バナー（日本時間2027/01/04 0:00以降は自動非表示） */}
+      {/* 1.5. 年末年始の特別営業時間・休業日に関する注意バナー（毎年12月28日〜1月3日 JST に自動表示） */}
       {showNewYearNotice && (
         <div
           id="new-year-hours-notice"
