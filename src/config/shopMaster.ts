@@ -962,8 +962,11 @@ export const TRAVEL_MODES: readonly TravelModeInfo[] = [
     avoidHighways: true,
     avoidTolls: true,
     detourFactor: 1.35,
-    baseSpeedKmh: 19,
-    highwaySpeedKmh: 26,
+    // 2026-12-19〜31の定点計測280件（Google実測÷概算）で一般道の中央値が0.71と概算が長めだったため、
+    // 市街地19→20km/h、郊外26→31km/hへ中間程度に補正。平日計測が2回のみで冬・年末年始に偏るため
+    // 全面補正はせず、1年計測の途中で再評価する。高速は平日の中央値1.097で概算が短めのため据え置き。
+    baseSpeedKmh: 20,
+    highwaySpeedKmh: 31,
     startupMinutes: 3,
   },
   {
