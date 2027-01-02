@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="og-title og-desc">
+  <title id="og-title">ホビめぐ 全国中古＆ホビーショップ巡りマップ</title>
+  <desc id="og-desc">全国約3,300店舗の中古・ホビーショップを地図で探し、所要時間と閉店判定を確認できる巡回マップ</desc>
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fbff"/>
+      <stop offset="55%" stop-color="#e6f0ff"/>
+      <stop offset="100%" stop-color="#cfe2ff"/>
+    </linearGradient>
+    <linearGradient id="accent-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0877ff"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <filter id="icon-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1e40af" flood-opacity="0.18"/>
+    </filter>
+    <pattern id="map-grid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#2563eb" stroke-width="1" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <!-- 背景（淡い青系グラデーション + さりげない地図グリッド） -->
+  <rect width="1200" height="630" fill="url(#bg-grad)"/>
+  <rect width="1200" height="630" fill="url(#map-grid)"/>
+
+  <!-- 到達圏をイメージした背景の同心円 -->
+  <circle cx="256" cy="315" r="240" fill="none" stroke="#2563eb" stroke-width="2" stroke-opacity="0.10" stroke-dasharray="10 10"/>
+  <circle cx="256" cy="315" r="320" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-opacity="0.07" stroke-dasharray="8 12"/>
+
+  <!-- 右下の淡い装飾円 -->
+  <circle cx="1140" cy="590" r="190" fill="#2563eb" fill-opacity="0.06"/>
+  <circle cx="1090" cy="60" r="130" fill="#0877ff" fill-opacity="0.05"/>
+
+  <!-- 下部アクセントライン -->
+  <rect x="0" y="616" width="1200" height="14" fill="url(#accent-bar)"/>
+
+  <!-- 左側：public/favicon.svg の青い地図ピンと黄色いロボットの意匠 -->
+  <g transform="translate(96, 155) scale(0.625)" filter="url(#icon-shadow)">
+    <rect width="512" height="512" rx="92" fill="#0877ff"/>
+    <path d="M256 68C167 68 96 136 96 222c0 85 87 174 149 232a16 16 0 0 0 22 0c62-58 149-147 149-232C416 136 345 68 256 68Z" fill="#fff"/>
+    <circle cx="256" cy="222" r="104" fill="#0877ff"/>
+    <g fill="#ffd000">
+      <rect x="180" y="188" width="152" height="106" rx="27"/>
+      <rect x="246" y="164" width="20" height="35" rx="9"/>
+      <circle cx="256" cy="160" r="13"/>
+    </g>
+    <g fill="#0877ff">
+      <rect x="208" y="226" width="28" height="30" rx="6"/>
+      <rect x="276" y="226" width="28" height="30" rx="6"/>
+    </g>
+  </g>
+
+  <!-- 右側：タイトル・サブタイトル・補足 -->
+  <g font-family="'Noto Sans JP', 'Meiryo', 'Yu Gothic', sans-serif">
+    <!-- 上部アクセントバー -->
+    <rect x="472" y="182" width="76" height="8" rx="4" fill="#0877ff"/>
+
+    <!-- 主題 -->
+    <text x="468" y="302" font-size="112" font-weight="800" fill="#0f172a" letter-spacing="4">ホビめぐ</text>
+
+    <!-- 副題 -->
+    <text x="472" y="370" font-size="34" font-weight="700" fill="#1d4ed8" letter-spacing="0.5">全国中古＆ホビーショップ巡りマップ</text>
+
+    <!-- 区切り線 -->
+    <line x1="472" y1="406" x2="1088" y2="406" stroke="#2563eb" stroke-width="2" stroke-opacity="0.22"/>
+
+    <!-- 補足 -->
+    <text x="472" y="458" font-size="28" font-weight="600" fill="#334155" letter-spacing="0.5">全国約3,300店舗・所要時間と閉店判定</text>
+  </g>
+</svg>

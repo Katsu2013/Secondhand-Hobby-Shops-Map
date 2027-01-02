@@ -5,6 +5,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](tsconfig.json)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+**公開ページ:** https://katsu2013.github.io/Secondhand-Hobby-Shops-Map/
+
 > **探す手間ゼロ。現在地や指定駅から「今から行ける」ホビー・中古ショップを即座に一覧・ルート案内。**
 > ハードオフ、ホビーオフ、駿河屋、アニメイト、ゲオ、イエローサブマリン、ポポンデッタ、ボークス、カードラボ、手芸店など、全国 **約 3,300 店舗**（2026年12月時点で 3,306 店舗・毎日自動更新）の最新情報を網羅した巡回マップウェブアプリです。
 
